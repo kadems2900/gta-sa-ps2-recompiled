@@ -1,45 +1,22 @@
-name: Build Unsigned iOS IPA
+name: Build iOS IPA
 
 on:
   workflow_dispatch:
 
 jobs:
-  build-ios:
-    runs-on: macos-latest
+  build:
+    runs-on: macos-15
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Check build script options
-        run: python3 tools/build.py --help
-
-      - name: Fetch dependencies
-        run: python3 tools/deps.py
-
-      - name: Build for iOS
-        run: python3 tools/build.py --platform ios
-
-      - name: Inspect build outputs
+      - name: Build game
         run: |
-          echo "=== Searching for .app, .ipa, and .xcodeproj ==="
-          find . -maxdepth 4 \( -name "*.app" -o -name "*.ipa" -o -name "*.xcodeproj" \)
-
-      - name: Package into IPA
-        run: |
-          mkdir -p Payload
-          APP_PATH=$(find . -name "*.app" | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: No .app bundle found! Check the 'Inspect build outputs' step above."
-            exit 1
-          fi
-          echo "Packaging: $APP_PATH"
-          cp -r "$APP_PATH" Payload/
-          zip -r GTASARecompiled-unsigned.ipa Payload
-
-      - name: Upload Unsigned IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: GTASARecompiled-iOS
-          path: GTASARecompiled-unsigned.ipa
+        python3 tools/ios.py setup              # Xcode, your signing identity and team, a profile, the device; says what to fix
+python3 tools/ios.py setup --provision  # once: lets Xcode create this app's provisioning profile (below)
+python3 tools/ios.py build              # the app for a device, signed -> build/ios/out/GTASARecompiled.app
+python3 tools/ios.py install            # onto the device (devicectl)
+python3 tools/ios.py run --console      # start it and show its output here
+python3 tools/ios.py push-disc /path/to/sa.iso    # devicectl copy into the app's Documents
